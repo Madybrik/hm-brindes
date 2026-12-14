@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#211b1d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HM Brindes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <title>HM Brindes | Gestão</title>
+</head>
+<body>
+  <header class="top">
+    <img class="brand-logo" src="hm-brindes-logo.png" alt="Logo HM Brindes">
+    <div><div class="brand">HM BRINDES</div><div class="subbrand">GESTÃO DE CLIENTES</div></div>
+    <button id="backupBtn" class="icon-btn" aria-label="Backup" title="Backup">⇧</button>
+  </header>
+
+  <main>
+    <section id="dashboard" class="page active">
+      <p class="eyebrow">VISÃO GERAL</p>
+      <h1>Seu negócio,<br><span>em suas mãos.</span></h1>
+      <div class="stats">
+        <article class="stat dark"><small>A RECEBER</small><strong id="totalOpen">R$ 0,00</strong></article>
+        <article class="stat"><small>RECEBIDO</small><strong id="totalPaid">R$ 0,00</strong></article>
+        <article class="stat"><small>CLIENTES</small><strong id="totalClients">0</strong></article>
+        <article class="stat"><small>PEDIDOS</small><strong id="totalOrders">0</strong></article>
+      </div>
+      <div class="section-head"><h2>Atalhos</h2></div>
+      <div class="quick">
+        <button class="quick-card" data-go="clients"><span>＋</span><b>Novo cliente</b><small>Cadastre um comprador</small></button>
+        <button class="quick-card" data-go="orders"><span>☕</span><b>Novo pedido</b><small>Registre uma venda</small></button>
+      </div>
+      <div class="section-head"><h2>Últimos pedidos</h2><button class="text-btn" data-go="orders">Ver todos</button></div>
+      <div id="recentOrders" class="list empty">Seus pedidos aparecerão aqui.</div>
+    </section>
+
+    <section id="clients" class="page">
+      <p class="eyebrow">RELACIONAMENTO</p><h1>Clientes</h1>
+      <button class="primary full" id="addClient">＋ Cadastrar cliente</button>
+      <input id="clientSearch" class="search" placeholder="Buscar por nome ou telefone">
+      <div id="clientList" class="list empty">Nenhum cliente cadastrado.</div>
+    </section>
+
+    <section id="orders" class="page">
+      <p class="eyebrow">VENDAS</p><h1>Pedidos</h1>
+      <button class="primary full" id="addOrder">＋ Registrar pedido</button>
+      <div class="filter-row">
+        <button class="filter active" data-filter="all">Todos</button>
+        <button class="filter" data-filter="open">Em aberto</button>
+        <button class="filter" data-filter="paid">Pagos</button>
+      </div>
+      <div id="orderList" class="list empty">Nenhum pedido registrado.</div>
+    </section>
+
+    <section id="reports" class="page">
+      <p class="eyebrow">ACOMPANHAMENTO</p><h1>Financeiro</h1>
+      <div class="report-card"><small>TOTAL VENDIDO</small><strong id="reportSold">R$ 0,00</strong></div>
+      <div class="report-card"><small>TOTAL RECEBIDO</small><strong id="reportReceived">R$ 0,00</strong></div>
+      <div class="report-card"><small>VALOR PENDENTE</small><strong id="reportPending">R$ 0,00</strong></div>
+      <p class="note">Os valores são calculados com base nos pedidos e pagamentos registrados neste aparelho.</p>
+      <button class="secondary full" id="exportBtn">Exportar backup dos dados</button>
+      <label class="secondary full import-label">Importar backup<input id="importFile" type="file" accept="application/json"></label>
+      <button class="danger full" id="clearBtn">Apagar todos os dados</button>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-tab="dashboard"><span>⌂</span>Início</button>
+    <button class="tab" data-tab="clients"><span>♙</span>Clientes</button>
+    <button class="tab" data-tab="orders"><span>▤</span>Pedidos</button>
+    <button class="tab" data-tab="reports"><span>◷</span>Financeiro</button>
+  </nav>
+
+  <dialog id="clientDialog">
+    <form id="clientForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">CADASTRO</p><h2>Novo cliente</h2></div><button type="button" class="close" data-close>×</button></div>
+      <input type="hidden" id="clientId">
+      <label>Nome completo<input id="clientName" required placeholder="Nome do cliente"></label>
+      <label>WhatsApp<input id="clientPhone" inputmode="tel" placeholder="(00) 00000-0000"></label>
+      <label>Observações<textarea id="clientNotes" rows="3" placeholder="Informações adicionais"></textarea></label>
+      <button class="primary full" type="submit">Salvar cliente</button>
+    </form>
+  </dialog>
+
+  <dialog id="orderDialog">
+    <form id="orderForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">NOVA VENDA</p><h2>Pedido de canecas</h2></div><button type="button" class="close" data-close>×</button></div>
+      <label>Cliente<select id="orderClient" required></select></label>
+      <label>Descrição<input id="orderDescription" required placeholder="Ex.: Caneca personalizada"></label>
+      <div class="two">
+        <label>Quantidade<input id="orderQty" type="number" min="1" value="1" required></label>
+        <label>Valor unitário (R$)<input id="orderPrice" type="number" min="0" step="0.01" placeholder="35,00" required></label>
+      </div>
+      <label>Data do pedido<input id="orderDate" type="date" required></label>
+      <label>Vencimento (opcional)<input id="orderDue" type="date"></label>
+      <div class="total-preview">Total do pedido <strong id="orderTotalPreview">R$ 0,00</strong></div>
+      <button class="primary full" type="submit">Salvar pedido</button>
+    </form>
+  </dialog>
+
+  <dialog id="paymentDialog">
+    <form id="paymentForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">RECEBIMENTO</p><h2>Registrar pagamento</h2></div><button type="button" class="close" data-close>×</button></div>
+      <input type="hidden" id="paymentOrderId">
+      <p id="paymentSummary" class="note"></p>
+      <label>Valor recebido (R$)<input id="paymentAmount" type="number" min="0.01" step="0.01" required></label>
+      <label>Data do pagamento<input id="paymentDate" type="date" required></label>
+      <label>Forma de pagamento<select id="paymentMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option><option>Outro</option></select></label>
+      <button class="primary full" type="submit">Confirmar recebimento</button>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
