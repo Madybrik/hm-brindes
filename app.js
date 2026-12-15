@@ -1,83 +1,798 @@
+const $ = id => document.getElementById(id);
+const KEY = 'hmbrindes_data_v1';
+const supabaseClient = window.hmSupabase;
 
-// ==========================================
-// RECUPERAÇÃO E CADASTRO DE NOVA SENHA
-// ==========================================
+let db = JSON.parse(localStorage.getItem(KEY) || '{"clients":[],"orders":[]}');
+let currentUser = null;
+let syncing = false;
+let orderFilter = 'all';
 
-function showPasswordRecovery() {
+const money = n => (Number(n) || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const today = () => new Date().toISOString().slice(0,10);
+const paid = o => (o.payments || []).reduce((s,p) => s + Number(p.amount || 0), 0);
+const balance = o => Math.max(0, Number(o.total || 0) - paid(o));
+const clientName = id => db.clients.find(c => c.id === id)?.name || 'Cliente removido';
+
+function toast(message) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function loginMessage(message, error=false) {
+  const el = $('loginMessage');
+  if (!el) return;
+  el.textContent = message;
+  el.style.color = error ? '#ff9b9b' : '';
+}
+
+function setBusy(busy) {
+  const btn = $('loginBtn');
+  if (btn) {
+    btn.disabled = busy;
+    btn.textContent = busy ? 'Aguarde...' : 'Enviar código de acesso';
+  }
+}
+
+function showApp(user) {
+  currentUser = user;
   $('loginScreen').hidden = true;
+  $('appShell').hidden = false;
+  $('accountEmail').textContent = user?.email || '';
+}
+
+function showLogin() {
+  currentUser = null;
+  $('loginScreen').hidden = false;
   $('appShell').hidden = true;
-  $('passwordRecoveryScreen').hidden = false;
 }
 
-function hidePasswordRecovery() {
-  $('passwordRecoveryScreen').hidden = true;
+function saveLocal() {
+  localStorage.setItem(KEY, JSON.stringify(db));
 }
 
-$('passwordRecoveryForm').onsubmit = async e => {
+function save() {
+  saveLocal();
+  render();
+  if (currentUser) syncToCloud().catch(err => {
+    console.error(err);
+    toast('Salvo neste aparelho. Falha ao sincronizar: ' + err.message);
+  });
+}
+
+function go(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === tab));
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+}
+
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function dateBR(s) {
+  return s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : 'Sem data';
+}
+
+function render() {
+  const sold = db.orders.reduce((s,o) => s + Number(o.total || 0), 0);
+  const received = db.orders.reduce((s,o) => s + paid(o), 0);
+  $('totalOpen').textContent = money(sold - received);
+  $('totalPaid').textContent = money(received);
+  $('totalClients').textContent = db.clients.length;
+  $('totalOrders').textContent = db.orders.length;
+  $('reportSold').textContent = money(sold);
+  $('reportReceived').textContent = money(received);
+  $('reportPending').textContent = money(sold - received);
+  renderClients();
+  renderOrders();
+  renderRecent();
+}
+
+function renderClients() {
+  const q = $('clientSearch').value.toLowerCase();
+  const arr = db.clients.filter(c => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q));
+  $('clientList').className = 'list' + (arr.length ? '' : ' empty');
+  $('clientList').innerHTML = arr.length ? arr.map(c => `
+    <div class="item"><div><b>${esc(c.name)}</b>
+    <small>${esc(c.phone || 'Sem telefone')} · ${db.orders.filter(o => o.clientId === c.id).length} pedido(s)</small></div>
+    <div class="item-actions"><button class="text-btn" onclick="editClient('${c.id}')">Editar</button>
+    <button class="text-btn" onclick="deleteClient('${c.id}')">Excluir</button></div></div>
+  `).join('') : 'Nenhum cliente encontrado.';
+}
+
+function renderOrders() {
+  const arr = [...db.orders].reverse().filter(o =>
+    orderFilter === 'all' || (orderFilter === 'paid' ? balance(o) === 0 : balance(o) > 0)
+  );
+  $('orderList').className = 'list' + (arr.length ? '' : ' empty');
+  $('orderList').innerHTML = arr.length ? arr.map(o => `
+    <div class="item"><div><b>${esc(clientName(o.clientId))}</b>
+    <small>${esc(o.description)} · ${o.qty} un. · ${dateBR(o.date)}</small>
+    <small>${paid(o)>0?'Recebido '+money(paid(o))+' · ':''}Saldo ${money(balance(o))}</small></div>
+    <div class="item-actions"><span class="amount">${money(o.total)}</span>
+    <span class="pill ${balance(o)===0?'paid':''}">${balance(o)===0?'Pago':'Pendente'}</span>
+    ${balance(o)>0?`<button class="text-btn" onclick="openPayment('${o.id}')">Receber</button>`:''}
+    <button class="text-btn" onclick="shareCharge('${o.id}')">Cobrar</button></div></div>
+  `).join('') : 'Nenhum pedido nesta lista.';
+}
+
+function renderRecent() {
+  const arr = [...db.orders].reverse().slice(0,3);
+  $('recentOrders').className = 'list' + (arr.length ? '' : ' empty');
+  $('recentOrders').innerHTML = arr.length ? arr.map(o => `
+    <div class="item"><div><b>${esc(clientName(o.clientId))}</b><small>${esc(o.description)}</small></div>
+    <div class="item-actions"><span class="amount">${money(o.total)}</span>
+    <span class="pill ${balance(o)===0?'paid':''}">${balance(o)===0?'Pago':'Pendente'}</span></div></div>
+  `).join('') : 'Seus pedidos aparecerão aqui.';
+}
+
+// ==========================================
+// LOGIN SEM SENHA POR CÓDIGO DE E-MAIL
+// ==========================================
+
+let otpEmail = '';
+let otpStage = false;
+
+const passwordField = $('loginPassword');
+if (passwordField) {
+  passwordField.required = false;
+  const passwordWrap = passwordField.closest('label') || passwordField.parentElement;
+  if (passwordWrap) passwordWrap.hidden = true;
+}
+
+const forgotButton = $('forgotPasswordBtn');
+if (forgotButton) forgotButton.hidden = true;
+
+let otpPanel = $('otpPanel');
+
+if (!otpPanel) {
+  otpPanel = document.createElement('div');
+  otpPanel.id = 'otpPanel';
+  otpPanel.hidden = true;
+
+  otpPanel.innerHTML = `
+    <label for="otpCode">Código recebido por e-mail</label>
+    <input
+      id="otpCode"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="8"
+      placeholder="Digite o código"
+      aria-label="Código de confirmação"
+    >
+    <button id="resendOtpBtn" type="button" class="text-btn">
+      Enviar código novamente
+    </button>
+  `;
+
+  const submitButton = $('loginBtn');
+  if (submitButton) {
+    $('loginForm').insertBefore(otpPanel, submitButton);
+  }
+}
+
+async function sendLoginCode(email) {
+  const { error } = await supabaseClient.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: false
+    }
+  });
+
+  if (error) throw error;
+
+  otpEmail = email;
+  otpStage = true;
+
+  otpPanel.hidden = false;
+  $('otpCode').required = true;
+
+  $('loginBtn').textContent = 'Confirmar código e entrar';
+
+  loginMessage('Código enviado! Confira sua caixa de entrada e também o spam.');
+}
+
+async function verifyLoginCode() {
+  const token = $('otpCode').value.trim();
+
+  if (!/^\d{6,8}$/.test(token)) {
+    loginMessage('Digite o código numérico recebido por e-mail.', true);
+    return;
+  }
+
+  const { data, error } = await supabaseClient.auth.verifyOtp({
+    email: otpEmail,
+    token,
+    type: 'email'
+  });
+
+  if (error) throw error;
+
+  if (!data.user) {
+    throw new Error('Não foi possível confirmar sua conta.');
+  }
+
+  await startUserSession(data.user);
+
+  $('otpCode').value = '';
+  otpStage = false;
+  otpEmail = '';
+  otpPanel.hidden = true;
+
+  loginMessage('');
+  $('loginBtn').textContent = 'Enviar código de acesso';
+}
+
+$('loginForm').onsubmit = async e => {
   e.preventDefault();
 
-  const password = $('newPassword').value;
-  const confirmation = $('confirmPassword').value;
-  const message = $('recoveryMessage');
-  const button = $('passwordRecoveryForm').querySelector('button[type="submit"]');
-
-  if (password.length < 8) {
-    message.textContent = 'A senha precisa ter pelo menos 8 caracteres.';
-    return;
+  if (!supabaseClient) {
+    return loginMessage('Não foi possível iniciar a conexão com o servidor.', true);
   }
 
-  if (password !== confirmation) {
-    message.textContent = 'As senhas não são iguais.';
-    return;
-  }
-
-  button.disabled = true;
-  button.textContent = 'Salvando senha...';
-  message.textContent = 'Atualizando sua senha...';
+  setBusy(true);
 
   try {
-    const { data, error } = await supabaseClient.auth.updateUser({
-      password: password
-    });
+    if (otpStage) {
+      loginMessage('Validando código...');
+      await verifyLoginCode();
 
-    if (error) throw error;
-
-    $('newPassword').value = '';
-    $('confirmPassword').value = '';
-
-    message.textContent = 'Senha atualizada com sucesso! Entrando no aplicativo...';
-
-    history.replaceState(null, '', location.pathname);
-
-    hidePasswordRecovery();
-
-    const user = data.user;
-
-    if (user) {
-      await startUserSession(user);
     } else {
-      showLogin();
-      toast('Senha alterada! Entre com sua nova senha.');
+      const email = $('loginEmail').value.trim().toLowerCase();
+
+      if (!email) {
+        throw new Error('Informe seu e-mail.');
+      }
+
+      loginMessage('Enviando código de acesso...');
+
+      await sendLoginCode(email);
     }
 
-  } catch (error) {
-    message.textContent = 'Não foi possível alterar a senha: ' + error.message;
+  } catch (err) {
+    const msg = String(err.message || err);
+
+    if (/rate limit|too many requests/i.test(msg)) {
+      loginMessage(
+        'Limite de envio de e-mails atingido. Aguarde ou configure um serviço SMTP.',
+        true
+      );
+    } else {
+      loginMessage('Não foi possível concluir o acesso: ' + msg, true);
+    }
+
   } finally {
-    button.disabled = false;
-    button.textContent = 'Salvar nova senha';
+    setBusy(false);
+
+    if ($('loginBtn')) {
+      $('loginBtn').textContent = otpStage
+        ? 'Confirmar código e entrar'
+        : 'Enviar código de acesso';
+    }
   }
 };
 
-// Reconhece o retorno do e-mail de recuperação
-supabaseClient.auth.onAuthStateChange((event, session) => {
-  const recoveryLink = location.hash.includes('type=recovery');
+$('resendOtpBtn').onclick = async () => {
+  if (!otpEmail || !supabaseClient) return;
 
-  if (event === 'PASSWORD_RECOVERY' || recoveryLink) {
-    showPasswordRecovery();
+  $('resendOtpBtn').disabled = true;
+
+  try {
+    await sendLoginCode(otpEmail);
+    loginMessage('Novo código enviado. Confira seu e-mail.');
+
+  } catch (err) {
+    loginMessage('Não foi possível reenviar: ' + err.message, true);
+
+  } finally {
+    $('resendOtpBtn').disabled = false;
   }
+};
+
+// ==========================================
+// SAIR E SINCRONIZAR
+// ==========================================
+
+$('logoutBtn').onclick = async () => {
+  if (!confirm('Deseja sair da sua conta?')) return;
+
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) toast(error.message);
+
+  showLogin();
+};
+
+$('syncBtn').onclick = async () => {
+  try {
+    await syncFromCloud();
+    toast('Sincronização concluída!');
+  } catch (err) {
+    toast('Erro ao sincronizar: ' + err.message);
+  }
+};
+
+async function startUserSession(user) {
+  showApp(user);
+  await loadCloudData();
+  render();
+}
+
+// ==========================================
+// CARREGAR DADOS DA NUVEM
+// ==========================================
+
+async function loadCloudData() {
+  const [clientsRes, ordersRes, paymentsRes] = await Promise.all([
+    supabaseClient.from('clients').select('*').order('created_at', {ascending:true}),
+    supabaseClient.from('orders').select('*').order('created_at', {ascending:true}),
+    supabaseClient.from('payments').select('*').order('payment_date', {ascending:true})
+  ]);
+
+  for (const result of [clientsRes, ordersRes, paymentsRes]) {
+    if (result.error) throw result.error;
+  }
+
+  const cloudClients = clientsRes.data || [];
+  const cloudOrders = ordersRes.data || [];
+  const cloudPayments = paymentsRes.data || [];
+
+  if (
+    cloudClients.length === 0 &&
+    cloudOrders.length === 0 &&
+    (db.clients.length > 0 || db.orders.length > 0)
+  ) {
+    const migrate = confirm(
+      'A nuvem ainda está vazia e este aparelho possui dados cadastrados. ' +
+      'Deseja enviar clientes, pedidos e pagamentos deste aparelho para a nuvem agora? ' +
+      'Os dados locais também serão mantidos.'
+    );
+
+    if (migrate) {
+      await syncToCloud();
+      return;
+    }
+  }
+
+  db.clients = cloudClients.map(c => ({
+    id:c.id,
+    name:c.name,
+    phone:c.phone || c.whatsapp || '',
+    notes:c.notes || ''
+  }));
+
+  db.orders = cloudOrders.map(o => ({
+    id:o.id,
+    clientId:o.client_id,
+    description:o.description || o.product_name || '',
+    qty:Number(o.quantity || 1),
+    price:Number(o.unit_price || 0),
+    total:Number(o.total_amount || 0),
+    date:o.order_date,
+    due:o.delivery_date || '',
+    payments:cloudPayments.filter(p => p.order_id === o.id).map(p => ({
+      id:p.id,
+      amount:Number(p.amount),
+      date:p.payment_date,
+      method:p.payment_method || 'Outro',
+      receipt_path:p.receipt_path || null
+    }))
+  }));
+
+  saveLocal();
+}
+
+async function syncFromCloud() {
+  if (!currentUser || syncing) return;
+
+  syncing = true;
+
+  try {
+    await loadCloudData();
+    render();
+  } finally {
+    syncing = false;
+  }
+}
+
+// ==========================================
+// ENVIAR DADOS PARA A NUVEM
+// ==========================================
+
+async function syncToCloud() {
+  if (!currentUser || syncing) return;
+
+  syncing = true;
+
+  try {
+    const clientRows = db.clients.map(c => ({
+      id:c.id,
+      name:c.name,
+      phone:c.phone || null,
+      notes:c.notes || null,
+      created_by:currentUser.id,
+      updated_at:new Date().toISOString()
+    }));
+
+    if (clientRows.length) {
+      const {error} = await supabaseClient
+        .from('clients')
+        .upsert(clientRows, {onConflict:'id'});
+
+      if (error) throw error;
+    }
+
+    const orderRows = db.orders.map(o => ({
+      id:o.id,
+      client_id:o.clientId,
+      product_name:o.description || 'Produto personalizado',
+      description:o.description || null,
+      quantity:Number(o.qty || 1),
+      unit_price:Number(o.price || 0),
+      total_amount:Number(o.total || 0),
+      order_status:balance(o) <= 0 ? 'paid' : 'pending',
+      order_date:o.date || today(),
+      delivery_date:o.due || null,
+      created_by:currentUser.id,
+      updated_at:new Date().toISOString()
+    }));
+
+    if (orderRows.length) {
+      const {error} = await supabaseClient
+        .from('orders')
+        .upsert(orderRows, {onConflict:'id'});
+
+      if (error) throw error;
+    }
+
+    const paymentRows = [];
+
+    db.orders.forEach(o => (o.payments || []).forEach(p => {
+      paymentRows.push({
+        id:p.id,
+        order_id:o.id,
+        amount:Number(p.amount),
+        payment_date:p.date || today(),
+        payment_method:p.method || 'Outro',
+        receipt_path:p.receipt_path || null,
+        created_by:currentUser.id
+      });
+    }));
+
+    if (paymentRows.length) {
+      const {error} = await supabaseClient
+        .from('payments')
+        .upsert(paymentRows, {onConflict:'id'});
+
+      if (error) throw error;
+    }
+
+  } finally {
+    syncing = false;
+  }
+}
+
+// ==========================================
+// CLIENTES
+// ==========================================
+
+$('clientSearch').oninput = renderClients;
+
+$('addClient').onclick = () => {
+  $('clientForm').reset();
+  $('clientId').value = '';
+  $('clientDialog').showModal();
+};
+
+window.editClient = id => {
+  const c = db.clients.find(x => x.id === id);
+  if (!c) return;
+
+  $('clientId').value = id;
+  $('clientName').value = c.name;
+  $('clientPhone').value = c.phone || '';
+  $('clientNotes').value = c.notes || '';
+
+  $('clientDialog').showModal();
+};
+
+window.deleteClient = id => {
+  if (db.orders.some(o => o.clientId === id)) {
+    return toast('Este cliente possui pedidos registrados.');
+  }
+
+  if (confirm('Excluir este cliente?')) {
+    db.clients = db.clients.filter(c => c.id !== id);
+    save();
+
+    if (currentUser) {
+      supabaseClient.from('clients').delete().eq('id', id)
+        .then(({error}) => {
+          if (error) toast('Erro ao excluir na nuvem: ' + error.message);
+        });
+    }
+  }
+};
+
+$('clientForm').onsubmit = e => {
+  e.preventDefault();
+
+  const id = $('clientId').value;
+
+  const c = {
+    id:id || crypto.randomUUID(),
+    name:$('clientName').value.trim(),
+    phone:$('clientPhone').value.trim(),
+    notes:$('clientNotes').value.trim()
+  };
+
+  if (id) {
+    db.clients = db.clients.map(x => x.id === id ? c : x);
+  } else {
+    db.clients.push(c);
+  }
+
+  $('clientDialog').close();
+  save();
+  toast('Cliente salvo!');
+};
+
+// ==========================================
+// PEDIDOS
+// ==========================================
+
+function populateSelect() {
+  $('orderClient').innerHTML = db.clients.map(c =>
+    `<option value="${c.id}">${esc(c.name)}</option>`
+  ).join('') || '<option value="">Cadastre um cliente primeiro</option>';
+}
+
+$('addOrder').onclick = () => {
+  if (!db.clients.length) {
+    toast('Cadastre um cliente primeiro.');
+    go('clients');
+    return;
+  }
+
+  $('orderForm').reset();
+  populateSelect();
+  $('orderQty').value = 1;
+  $('orderDate').value = today();
+  $('orderTotalPreview').textContent = money(0);
+
+  $('orderDialog').showModal();
+};
+
+function preview() {
+  $('orderTotalPreview').textContent = money(
+    Number($('orderQty').value) * Number($('orderPrice').value)
+  );
+}
+
+$('orderQty').oninput = preview;
+$('orderPrice').oninput = preview;
+
+$('orderForm').onsubmit = e => {
+  e.preventDefault();
+
+  const qty = Number($('orderQty').value);
+  const price = Number($('orderPrice').value);
+
+  if (qty < 1 || price <= 0) {
+    return toast('Informe quantidade e valor válidos.');
+  }
+
+  db.orders.push({
+    id:crypto.randomUUID(),
+    clientId:$('orderClient').value,
+    description:$('orderDescription').value.trim(),
+    qty,
+    price,
+    total:qty*price,
+    date:$('orderDate').value,
+    due:$('orderDue').value,
+    payments:[]
+  });
+
+  $('orderDialog').close();
+  save();
+  toast('Pedido registrado!');
+};
+
+document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
+  orderFilter = b.dataset.filter;
+
+  document.querySelectorAll('[data-filter]').forEach(x =>
+    x.classList.toggle('active', x === b)
+  );
+
+  renderOrders();
 });
 
-// Verifica se a página foi aberta pelo link de recuperação
-if (location.hash.includes('type=recovery')) {
-  showPasswordRecovery();
+// ==========================================
+// PAGAMENTOS
+// ==========================================
+
+window.openPayment = id => {
+  const o = db.orders.find(x => x.id === id);
+
+  $('paymentOrderId').value = id;
+  $('paymentSummary').textContent =
+    `${clientName(o.clientId)} · Saldo restante: ${money(balance(o))}`;
+
+  $('paymentAmount').value = balance(o).toFixed(2);
+  $('paymentAmount').max = balance(o);
+  $('paymentDate').value = today();
+
+  $('paymentDialog').showModal();
+};
+
+$('paymentForm').onsubmit = e => {
+  e.preventDefault();
+
+  const o = db.orders.find(x => x.id === $('paymentOrderId').value);
+  const amount = Number($('paymentAmount').value);
+
+  if (!o || amount <= 0 || amount > balance(o) + 0.001) {
+    return toast('Valor maior que o saldo ou inválido.');
+  }
+
+  o.payments.push({
+    id:crypto.randomUUID(),
+    amount,
+    date:$('paymentDate').value,
+    method:$('paymentMethod').value
+  });
+
+  $('paymentDialog').close();
+  save();
+  toast('Pagamento registrado!');
+};
+
+// ==========================================
+// COBRANÇA PELO WHATSAPP
+// ==========================================
+
+window.shareCharge = id => {
+  const o = db.orders.find(x => x.id === id);
+  const c = db.clients.find(x => x.id === o.clientId);
+
+  if (!c?.phone) {
+    return toast('Cadastre o WhatsApp deste cliente.');
+  }
+
+  const phone = c.phone.replace(/\D/g,'');
+
+  const message =
+    `Olá, ${c.name}! 😊 Passando para lembrar do pagamento do seu pedido na HM BRINDES (${o.description}). Valor total: ${money(o.total)}. Já recebido: ${money(paid(o))}. Saldo pendente: ${money(balance(o))}. Obrigado!`;
+
+  location.href =
+    `https://wa.me/55${phone}?text=${encodeURIComponent(message)}`;
+};
+
+// ==========================================
+// BACKUP E RESTAURAÇÃO
+// ==========================================
+
+function download(name, data) {
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  a.href = url;
+  a.download = name;
+  a.click();
+
+  URL.revokeObjectURL(url);
 }
+
+function backup() {
+  download(
+    'backup-hm-brindes-' + today() + '.json',
+    JSON.stringify(db, null, 2)
+  );
+
+  toast('Backup exportado!');
+}
+
+$('exportBtn').onclick = backup;
+$('backupBtn').onclick = backup;
+
+$('importFile').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    try {
+      const x = JSON.parse(reader.result);
+
+      if (!Array.isArray(x.clients) || !Array.isArray(x.orders)) {
+        throw Error();
+      }
+
+      if (confirm('Importar este backup? Os dados atuais deste aparelho serão substituídos.')) {
+        db = x;
+        save();
+        toast('Backup restaurado!');
+      }
+
+    } catch {
+      toast('Arquivo de backup inválido.');
+    }
+  };
+
+  reader.readAsText(f);
+  e.target.value = '';
+};
+
+$('clearBtn').onclick = () => {
+  if (confirm('Tem certeza? Todos os clientes, pedidos e pagamentos serão apagados deste aparelho.')) {
+    db = {clients:[], orders:[]};
+    save();
+    toast('Dados locais apagados.');
+  }
+};
+
+// ==========================================
+// SERVICE WORKER
+// ==========================================
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () =>
+    navigator.serviceWorker.register('./service-worker.js').catch(() => {})
+  );
+}
+
+// ==========================================
+// INICIALIZAÇÃO
+// ==========================================
+
+async function boot() {
+  if (!supabaseClient) {
+    showLogin();
+    loginMessage('Falha ao carregar a conexão. Confira supabase-client.js.', true);
+    return;
+  }
+
+  const {data:{session}, error} = await supabaseClient.auth.getSession();
+
+  if (error) {
+    showLogin();
+    loginMessage('Não foi possível verificar sua sessão: ' + error.message, true);
+    return;
+  }
+
+  if (session?.user) {
+    try {
+      await startUserSession(session.user);
+    } catch (err) {
+      showLogin();
+      loginMessage('Erro ao carregar os dados da nuvem: ' + err.message, true);
+    }
+  } else {
+    showLogin();
+  }
+
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') showLogin();
+  });
+}
+
+render();
+
+boot().catch(err => {
+  console.error(err);
+  showLogin();
+  loginMessage('Erro ao iniciar o aplicativo: ' + err.message, true);
+});
