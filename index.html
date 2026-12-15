@@ -1,13 +1,15 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#211b1d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="HM Brindes">
+
+  <title>HM Brindes | Gestão</title>
 
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -90,20 +92,59 @@
       font-size: 30px;
       margin-bottom: 12px;
     }
-  </style>
 
-  <title>HM Brindes | Gestão</title>
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      font-size: 13px;
+      margin: 12px 0 18px;
+      color: #6f6265;
+    }
+
+    .remember-row input {
+      width: auto;
+      margin: 0;
+      accent-color: #b77d82;
+    }
+
+    .file-note {
+      font-size: 12px;
+      color: #8c8184;
+      margin-top: 6px;
+    }
+
+    .import-label {
+      display: block;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .import-label input {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    .login-card input {
+      box-sizing: border-box;
+      width: 100%;
+    }
+  </style>
 </head>
 
 <body>
 
-  <!-- TELA DE LOGIN -->
+  <!-- LOGIN -->
   <section id="loginScreen" class="login-screen">
     <div class="login-card">
 
-      <img class="login-logo"
-           src="hm-brindes-logo.png"
-           alt="Logo HM Brindes">
+      <img
+        class="login-logo"
+        src="hm-brindes-logo.png"
+        alt="Logo HM Brindes"
+      >
 
       <p class="eyebrow">GESTÃO INTELIGENTE</p>
 
@@ -122,7 +163,8 @@
             type="email"
             autocomplete="username"
             placeholder="Seu e-mail"
-            required>
+            required
+          >
         </label>
 
         <label>
@@ -132,13 +174,20 @@
             type="password"
             autocomplete="current-password"
             placeholder="Sua senha"
-            required>
+            required
+          >
+        </label>
+
+        <label class="remember-row">
+          <input id="rememberEmail" type="checkbox">
+          Lembrar meu e-mail neste aparelho
         </label>
 
         <button
           id="loginBtn"
           class="primary full"
-          type="submit">
+          type="submit"
+        >
           Entrar no aplicativo
         </button>
 
@@ -147,7 +196,8 @@
       <button
         id="forgotPasswordBtn"
         class="text-btn login-forgot"
-        type="button">
+        type="button"
+      >
         Esqueci minha senha
       </button>
 
@@ -160,18 +210,15 @@
     </div>
   </section>
 
-
   <!-- RECUPERAÇÃO DE SENHA -->
-  <section
-    id="passwordRecoveryScreen"
-    class="login-screen"
-    hidden>
-
+  <section id="passwordRecoveryScreen" class="login-screen" hidden>
     <div class="login-card">
 
-      <img class="login-logo"
-           src="hm-brindes-logo.png"
-           alt="Logo HM Brindes">
+      <img
+        class="login-logo"
+        src="hm-brindes-logo.png"
+        alt="Logo HM Brindes"
+      >
 
       <p class="eyebrow">SEGURANÇA DA CONTA</p>
 
@@ -193,7 +240,8 @@
             minlength="8"
             autocomplete="new-password"
             placeholder="Mínimo de 8 caracteres"
-            required>
+            required
+          >
         </label>
 
         <label>
@@ -204,12 +252,11 @@
             minlength="8"
             autocomplete="new-password"
             placeholder="Digite novamente"
-            required>
+            required
+          >
         </label>
 
-        <button
-          class="primary full"
-          type="submit">
+        <button class="primary full" type="submit">
           Salvar nova senha
         </button>
 
@@ -224,7 +271,6 @@
     </div>
   </section>
 
-
   <!-- APLICATIVO -->
   <div id="appShell" hidden>
 
@@ -233,7 +279,8 @@
       <img
         class="brand-logo"
         src="hm-brindes-logo.png"
-        alt="Logo HM Brindes">
+        alt="Logo HM Brindes"
+      >
 
       <div>
         <div class="brand">HM BRINDES</div>
@@ -245,28 +292,24 @@
         id="syncBtn"
         class="icon-btn"
         title="Sincronizar"
-        aria-label="Sincronizar">
-        ⟳
-      </button>
+        aria-label="Sincronizar"
+      >⟳</button>
 
       <button
         id="logoutBtn"
         class="icon-btn"
         title="Sair"
-        aria-label="Sair">
-        ↪
-      </button>
+        aria-label="Sair"
+      >↪</button>
 
       <button
         id="backupBtn"
         class="icon-btn"
         aria-label="Backup"
-        title="Backup">
-        ⇧
-      </button>
+        title="Backup"
+      >⇧</button>
 
     </header>
-
 
     <main>
 
@@ -337,12 +380,10 @@
 
       </section>
 
-
       <!-- CLIENTES -->
       <section id="clients" class="page">
 
         <p class="eyebrow">RELACIONAMENTO</p>
-
         <h1>Clientes</h1>
 
         <button class="primary full" id="addClient">
@@ -352,7 +393,8 @@
         <input
           id="clientSearch"
           class="search"
-          placeholder="Buscar por nome ou telefone">
+          placeholder="Buscar por nome ou telefone"
+        >
 
         <div id="clientList" class="list empty">
           Nenhum cliente cadastrado.
@@ -360,12 +402,10 @@
 
       </section>
 
-
       <!-- PEDIDOS -->
       <section id="orders" class="page">
 
         <p class="eyebrow">VENDAS</p>
-
         <h1>Pedidos</h1>
 
         <button class="primary full" id="addOrder">
@@ -394,12 +434,10 @@
 
       </section>
 
-
       <!-- FINANCEIRO -->
       <section id="reports" class="page">
 
         <p class="eyebrow">ACOMPANHAMENTO</p>
-
         <h1>Financeiro</h1>
 
         <div class="report-card">
@@ -430,7 +468,8 @@
           <input
             id="importFile"
             type="file"
-            accept="application/json">
+            accept="application/json"
+          >
         </label>
 
         <button class="danger full" id="clearBtn">
@@ -441,8 +480,7 @@
 
     </main>
 
-
-    <!-- MENU INFERIOR -->
+    <!-- NAVEGAÇÃO -->
     <nav class="tabbar">
 
       <button class="tab active" data-tab="dashboard">
@@ -469,21 +507,24 @@
 
   </div>
 
-
-  <!-- CADASTRO DE CLIENTE -->
+  <!-- MODAL CLIENTE -->
   <dialog id="clientDialog">
 
     <form id="clientForm" method="dialog">
 
       <div class="modal-head">
+
         <div>
           <p class="eyebrow">CADASTRO</p>
           <h2>Novo cliente</h2>
         </div>
 
-        <button type="button" class="close" data-close>
-          ×
-        </button>
+        <button
+          type="button"
+          class="close"
+          data-close
+        >×</button>
+
       </div>
 
       <input type="hidden" id="clientId">
@@ -493,7 +534,8 @@
         <input
           id="clientName"
           required
-          placeholder="Nome do cliente">
+          placeholder="Nome do cliente"
+        >
       </label>
 
       <label>
@@ -501,7 +543,8 @@
         <input
           id="clientPhone"
           inputmode="tel"
-          placeholder="(00) 00000-0000">
+          placeholder="(00) 00000-0000"
+        >
       </label>
 
       <label>
@@ -509,7 +552,8 @@
         <textarea
           id="clientNotes"
           rows="3"
-          placeholder="Informações adicionais"></textarea>
+          placeholder="Informações adicionais"
+        ></textarea>
       </label>
 
       <button class="primary full" type="submit">
@@ -520,21 +564,24 @@
 
   </dialog>
 
-
-  <!-- NOVO PEDIDO -->
+  <!-- MODAL PEDIDO -->
   <dialog id="orderDialog">
 
     <form id="orderForm" method="dialog">
 
       <div class="modal-head">
+
         <div>
           <p class="eyebrow">NOVA VENDA</p>
           <h2>Pedido de canecas</h2>
         </div>
 
-        <button type="button" class="close" data-close>
-          ×
-        </button>
+        <button
+          type="button"
+          class="close"
+          data-close
+        >×</button>
+
       </div>
 
       <label>
@@ -547,7 +594,8 @@
         <input
           id="orderDescription"
           required
-          placeholder="Ex.: Caneca personalizada">
+          placeholder="Ex.: Caneca personalizada"
+        >
       </label>
 
       <div class="two">
@@ -559,7 +607,8 @@
             type="number"
             min="1"
             value="1"
-            required>
+            required
+          >
         </label>
 
         <label>
@@ -570,7 +619,8 @@
             min="0"
             step="0.01"
             placeholder="35,00"
-            required>
+            required
+          >
         </label>
 
       </div>
@@ -598,21 +648,24 @@
 
   </dialog>
 
-
-  <!-- PAGAMENTO -->
+  <!-- MODAL PAGAMENTO -->
   <dialog id="paymentDialog">
 
     <form id="paymentForm" method="dialog">
 
       <div class="modal-head">
+
         <div>
           <p class="eyebrow">RECEBIMENTO</p>
           <h2>Registrar pagamento</h2>
         </div>
 
-        <button type="button" class="close" data-close>
-          ×
-        </button>
+        <button
+          type="button"
+          class="close"
+          data-close
+        >×</button>
+
       </div>
 
       <input type="hidden" id="paymentOrderId">
@@ -626,7 +679,8 @@
           type="number"
           min="0.01"
           step="0.01"
-          required>
+          required
+        >
       </label>
 
       <label>
@@ -636,6 +690,7 @@
 
       <label>
         Forma de pagamento
+
         <select id="paymentMethod">
           <option>Pix</option>
           <option>Dinheiro</option>
@@ -643,7 +698,24 @@
           <option>Transferência</option>
           <option>Outro</option>
         </select>
+
       </label>
+
+      <label>
+        Comprovante (opcional)
+
+        <input
+          id="paymentReceipt"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+        >
+
+      </label>
+
+      <p class="file-note">
+        JPG, PNG, WEBP ou PDF. Tamanho máximo: 10 MB.
+        O arquivo ficará privado.
+      </p>
 
       <button class="primary full" type="submit">
         Confirmar recebimento
@@ -653,17 +725,11 @@
 
   </dialog>
 
-
   <div id="toast" role="status"></div>
 
-
-  <!-- BIBLIOTECA SUPABASE -->
+  <!-- BIBLIOTECAS E CÓDIGOS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <!-- CONFIGURAÇÃO DO SUPABASE -->
   <script src="supabase-client.js"></script>
-
-  <!-- CÓDIGO PRINCIPAL -->
   <script src="app.js"></script>
 
 </body>
